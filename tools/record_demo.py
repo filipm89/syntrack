@@ -2,11 +2,11 @@
 
 The audio is tapped straight from the audio callback (no loopback device or Stereo Mix needed),
 the video is the app window captured with `mss`, and `imageio-ffmpeg` supplies an ffmpeg binary
-to encode and mux both. The tool plays a short scripted pattern on each synth in turn.
+to encode and mux both. The tool plays a short scripted piece on each synth in turn (see tools/demo_songs.py).
 
     pip install mss pillow imageio-ffmpeg
-    python tools/record_demo.py                    # ~6 s per synth -> demo.mp4
-    python tools/record_demo.py --seconds 8 --out docs/demo.mp4
+    python tools/record_demo.py                    # all four synths -> demo.mp4
+    python tools/record_demo.py --only 2 --out chip.mp4
 """
 import argparse
 import subprocess
@@ -26,16 +26,14 @@ import mss                                 # noqa: E402
 from PIL import Image                      # noqa: E402
 
 from synth.app import App                  # noqa: E402
+from tools.demo_songs import SONGS         # noqa: E402
 
 OUT_W, OUT_H, FPS = 1280, 720, 20
-# (semitone offset from the octave's base note, beats) - a little pentatonic phrase, then a chord
-PHRASE = [(0, 1), (4, 1), (7, 1), (12, 1), (9, 1), (7, 1), (4, 1), (2, 1)]
-CHORD = (0, 4, 7, 11)
 
 
 class Recorder:
-    def __init__(self, app, seconds_per_synth, out):
-        self.app, self.seconds, self.out = app, seconds_per_synth, Path(out)
+    def __init__(self, app, out, only=None):
+        self.app, self.out, self.only = app, Path(out), only
         self.audio = []
         self.recording = False
         self.frames = []        # (timestamp, PIL image)
@@ -62,21 +60,44 @@ class Recorder:
                 time.sleep(max(0.0, 1 / FPS - 0.01))
 
     # ---- scripted playing, driven from the Tk event loop
-    def play_synth(self, index):
-        app = self.app
-        app.select(index)
-        app.root.geometry("+0+0")
-        app.root.lift()
-        app.root.update()
-        beat = 0.32
-        events, t = [], 0.4
-        for off, beats in PHRASE:
-            events.append((t, [off], beat * beats * 0.9))
-            t += beat * beats
-        events.append((t + 0.2, list(CHORD), 2.2))
-        for when, offs, length in events:
-            app.root.after(int(when * 1000), self._press, offs)
-            app.root.after(int((when + length) * 1000), self._release, offs)
+    def _load_preset(self, panel, part):
+        if part.preset is not None:
+            if isinstance(part.preset, tuple):
+                panel.load(*part.preset)
+            else:                                        # OHMWERK: flat preset list
+                names = [n for n, _ in panel.presets]
+                panel.load_preset_index(names.index(part.preset))
+        if part.bpm is not None and "bpm" in panel.knobs:
+            panel.engine.set("bpm", part.bpm)
+            panel.knobs["bpm"].set_value(part.bpm)
+
+    def _start_part(self, panel, part):
+        if part.octave is not None and part.octave != self.app.octave:
+            self.app.shift_octave(part.octave - self.app.octave)
+        self.app.panic()
+        self._load_preset(panel, part)
+
+    def play_song(self, song):
+        """Schedule a whole song; returns its length in seconds."""
+        app, root = self.app, self.app.root
+        app.select(song.synth)
+        root.geometry("+0+0")
+        root.lift()
+        root.update()
+        panel = app.panels[song.synth]
+        if song.octave != app.octave:
+            app.shift_octave(song.octave - app.octave)
+        spb = 60.0 / song.bpm
+        t = 0.1
+        for part in song.parts:
+            root.after(int(t * 1000), self._start_part, panel, part)
+            base = t + 0.15                                # let the preset settle
+            for start, off, length in part.notes:
+                on, dur = base + start * spb, max(0.05, length * spb)
+                root.after(int(on * 1000), self._press, [off])
+                root.after(int((on + dur) * 1000), self._release, [off])
+            t += part.beats * spb + 0.15
+        return t + song.tail
 
     def _press(self, offs):
         for o in offs:
@@ -89,16 +110,19 @@ class Recorder:
     def run(self):
         app = self.app
         app.host.tap = self.tap
-        order = list(range(len(app.panels)))
+        songs = [make() for make in SONGS]
+        if self.only is not None:
+            songs = [songs[self.only]]
         state = {"i": 0}
 
-        def next_synth():
-            if state["i"] >= len(order):
+        def next_song():
+            if state["i"] >= len(songs):
                 finish()
                 return
-            self.play_synth(order[state["i"]])
+            length = self.play_song(songs[state["i"]])
+            print(f"  playing: {songs[state['i']].title} ({length:.1f} s)")
             state["i"] += 1
-            app.root.after(int(self.seconds * 1000), next_synth)
+            app.root.after(int(length * 1000), next_song)
 
         def finish():
             self.recording = False
@@ -108,7 +132,7 @@ class Recorder:
             self.recording = True
             self.t0 = time.perf_counter()
             threading.Thread(target=self._grab_loop, daemon=True).start()
-            next_synth()
+            next_song()
 
         root = app.root
         root.geometry("+0+0")
@@ -153,10 +177,10 @@ class Recorder:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--seconds", type=float, default=6.0, help="seconds spent on each synth")
+    ap.add_argument("--only", type=int, help="record just one song (0=OHMWERK 1=NEONCORE 2=PXL-8 3=DUSTWAVE)")
     ap.add_argument("--out", default="demo.mp4")
     a = ap.parse_args()
-    Recorder(App(), a.seconds, a.out).run()
+    Recorder(App(), a.out, a.only).run()
 
 
 if __name__ == "__main__":
