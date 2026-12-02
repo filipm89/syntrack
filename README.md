@@ -9,6 +9,9 @@ Four synths in one window, chosen from a vertical sidebar with a flat-style thum
 | PXL-8 CHIP | chiptune synth |
 | DUSTWAVE C-60 | lo-fi tape synth |
 
+## Demo
+**[Watch / listen: docs/demo.mp4](docs/demo.mp4)** (101 s, with sound): funk on OHMWERK, cyber on NEONCORE, retro game music on PXL-8, lounge on DUSTWAVE. All four pieces are played by the app itself, using `tools/demo_songs.py`.
+
 ## Screenshots
 
 | OHMWERK M1 | NX-9 NEONCORE |
@@ -64,7 +67,7 @@ callback calls `engine.process(outdata, frames)` on whichever engine is currentl
 from the audio callback, so no loopback device is needed, and it plays a short scripted phrase on each synth.
 ```
 pip install -r tools/requirements.txt
-python tools/record_demo.py --seconds 6 --out demo.mp4
+python tools/record_demo.py --seconds 6 --out docs/demo.mp4
 ```
 
 ## How it was built
