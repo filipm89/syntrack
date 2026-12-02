@@ -59,6 +59,14 @@ callback calls `engine.process(outdata, frames)` on whichever engine is currentl
 2. Register the panel class in the tuple in `synth/app.py`.
 3. Add a thumbnail function and a `THUMBS` entry in `synth/sidebar.py` (keyed by the panel's `title`).
 
+## Recording a demo
+`tools/record_demo.py` records the app window and its audio to an MP4. The audio is tapped directly
+from the audio callback, so no loopback device is needed, and it plays a short scripted phrase on each synth.
+```
+pip install -r tools/requirements.txt
+python tools/record_demo.py --seconds 6 --out demo.mp4
+```
+
 ## How it was built
 Written in Python in PyCharm, with Claude Code (an AI coding assistant) used to help write and
 refactor the code. The sidebar and flat thumbnails were added in a later pass on top of the

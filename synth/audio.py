@@ -13,6 +13,7 @@ class AudioHost:
         self.sr = 48000
         self.device_name = "?"
         self.error = None
+        self.tap = None           # optional callable(outdata) used by tools/record_demo.py
 
     def start(self, engines):
         """Open the output stream, preferring WASAPI (lowest shared-mode latency)."""
@@ -56,6 +57,8 @@ class AudioHost:
             return
         try:
             eng.process(outdata, frames)
+            if self.tap is not None:
+                self.tap(outdata)
         except Exception:
             outdata.fill(0)
             if self.error is None:
