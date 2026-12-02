@@ -138,7 +138,7 @@ class SideTab(tk.Canvas):
 class Sidebar(tk.Frame):
     def __init__(self, master, panels, on_select):
         super().__init__(master, bg=SIDE_BG)
-        tk.Label(self, text="SYNTH RACK", bg=SIDE_BG, fg="#888", font=W.font(10),
+        tk.Label(self, text="SYNTRACK", bg=SIDE_BG, fg="#888", font=W.font(10),
                  pady=W.S(10)).pack(fill="x")
         self.tabs = []
         for i, p in enumerate(panels):

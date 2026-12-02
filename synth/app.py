@@ -23,7 +23,7 @@ class App:
                 pass
         self.root = tk.Tk()
         W.UI_SCALE = max(1.0, self.root.winfo_fpixels("1i") / 96.0)
-        self.root.title("Synth Rack — OHMWERK M1 · NX-9 NEONCORE · PXL-8 · DUSTWAVE C-60")
+        self.root.title("Syntrack — OHMWERK M1 · NX-9 NEONCORE · PXL-8 · DUSTWAVE C-60")
         self.root.configure(bg="#000")
         self.root.resizable(False, False)
 
