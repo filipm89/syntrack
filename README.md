@@ -27,9 +27,8 @@ Four synths in one window, chosen from a vertical sidebar with a flat-style thum
 | Library | Used for |
 |---|---|
 | `sounddevice` | audio output (PortAudio). Opens one low-latency stereo stream, preferring WASAPI on Windows |
-| `numpy` | all DSP: oscillators, envelopes, effects are rendered block by block as arrays |
-| `numba` | JIT-compiled inner loops (filters, oscillators) so rendering stays real-time in pure Python |
-| `scipy` | filter design |
+| `numpy` | all DSP: oscillators, envelopes and effects are rendered block by block as arrays |
+| `scipy` | `sosfilt` (C-implemented biquad cascades) for the filters, and a Hadamard matrix for the feedback-delay-network reverb |
 | `tkinter` | the whole UI. Knobs, keyboard, scopes and the sidebar are custom `Canvas` widgets |
 
 ## How the code is organised
