@@ -1,4 +1,4 @@
-# Synth Rack
+# Syntrack
 
 Four synths in one window, chosen from a vertical sidebar with a flat-style thumbnail for each:
 
@@ -18,6 +18,52 @@ Four synths in one window, chosen from a vertical sidebar with a flat-style thum
 | PXL-8 CHIP | DUSTWAVE C-60 |
 |---|---|
 | ![PXL-8 CHIP](screenshots/synthrack3.JPG) | ![DUSTWAVE C-60](screenshots/synthrack4.JPG) |
+
+## Requirements
+- **Python 3.10+** (developed and run on 3.11, Windows 10)
+- Tkinter, which ships with the standard Python installer
+
+## Tech stack
+| Library | Used for |
+|---|---|
+| `sounddevice` | audio output (PortAudio). Opens one low-latency stereo stream, preferring WASAPI on Windows |
+| `numpy` | all DSP: oscillators, envelopes, effects are rendered block by block as arrays |
+| `numba` | JIT-compiled inner loops (filters, oscillators) so rendering stays real-time in pure Python |
+| `scipy` | filter design |
+| `tkinter` | the whole UI. Knobs, keyboard, scopes and the sidebar are custom `Canvas` widgets |
+
+## How the code is organised
+```
+main.py                 entry point
+synth/
+  app.py                main window, computer-keyboard handling, synth switching
+  sidebar.py            vertical tab menu with the flat thumbnails
+  audio.py              AudioHost: one output stream that renders whichever engine is active
+  panel_base.py         PresetPanel: generic panel (preset browser, knob layout, keyboard)
+  widgets.py, params.py shared widgets (Knob, Keyboard) and the Param definition
+  engine.py, fx.py      shared DSP building blocks (envelope, filters, reverb, ping-pong delay)
+  preset_lib.py         factory + user preset storage (user presets saved as JSON)
+  analog_ui.py          OHMWERK M1 (engine.py + params.py + presets.py)
+  neon/ chip/ tape/     one package per synth: engine.py, params.py, presets.py, ui.py
+```
+Audio and UI are decoupled. The UI thread sets parameters and sends note events. The audio
+callback calls `engine.process(outdata, frames)` on whichever engine is currently active.
+
+### Adding a new synth
+1. Create `synth/mysynth/` with:
+   - `params.py`: a list of `Param` objects (key, range, default, curve).
+   - `engine.py`: a class with `note_on(note)`, `note_off(note)`, `all_notes_off()`, `set(key, value)`,
+     `set_rate(sr)` and `process(outdata, frames)` that fills a `(frames, 2)` float32 buffer.
+   - `presets.py`: a `PresetLibrary(library, PARAMS, "mysynth", randomizer)`.
+   - `ui.py`: subclass `PresetPanel`. Set `title`, `accent`, `theme`, `LAYOUT`, and implement `make_engine()`
+     and `build_title()`. `chip/ui.py` is the shortest example.
+2. Register the panel class in the tuple in `synth/app.py`.
+3. Add a thumbnail function and a `THUMBS` entry in `synth/sidebar.py` (keyed by the panel's `title`).
+
+## How it was built
+Written in Python in PyCharm, with Claude Code (an AI coding assistant) used to help write and
+refactor the code. The sidebar and flat thumbnails were added in a later pass on top of the
+original tabbed version, which had ten synths. This repo is the four-synth release.
 
 ## Run
 ```
